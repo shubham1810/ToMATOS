@@ -52,6 +52,159 @@ function features(photo) {
   return decoded.get(photo);
 }
 
+// Each example names two specific pixels on the 280 × 280 feature grid.
+// Panning moves both probes. Away from the example only their IDs are known.
+const examples={
+  macaw:   [227,242,100,'Beak','Background'],
+  arch:    [175,193,128,'Arch','Sky'],
+  stag:    [201,220,204,'Stag','Grass'],
+  horse:   [60,79,156,'Wall','Horse'],
+  balloon: [228,248,122,'Gold panel','Blue panel'],
+  dog:     [88,107,46,'Ear','Background']
+};
+const demo=$('#demo'), source=$('#sourceImage'), detail=$('#detail'), overview=$('#overview'), home=$('#homeView');
+const crop={x:0,y:0,size:92};
+const points=[{color:'#ffd351'},{color:'#4cf0ff'}];
+const spots=[$('#gridSpot'),$('#regionSpot')];
+const squares=all('.trio .square');
+const pins=spots.map(canvas=>['first','second'].map(name=>{
+  const label=document.createElement('span');
+  label.className='pin '+name;label.setAttribute('aria-hidden','true');
+  canvas.parentElement.append(label);return label;
+}));
+let focused=true,last,origin,drag,frame;
+const limit=x=>Math.max(0,Math.min(n-crop.size,Math.round(x)));
+function setCrop(x,y){
+  crop.x=limit(x);crop.y=limit(y);
+  if(!frame) frame=requestAnimationFrame(()=>{frame=0;paintView()});
+}
+function recenter(){
+  if(!origin)return;
+  focused=true;setCrop(origin.x,origin.y);
+}
+detail.addEventListener('click',()=>{focused=true;paintView()});
+overview.addEventListener('click',()=>{focused=false;paintView()});
+home.addEventListener('click',recenter);
+function renderDetail(map,state){
+  if(!last||last.state.photo!==state.photo){
+    const [left,right,y]=examples[state.photo];
+    origin={x:limit((left+right-crop.size)/2),y:limit(y-crop.size/2)};
+    Object.assign(crop,origin);
+  }
+  last={map,state};paintView();
+}
+function paintView(){
+  if(!last)return;
+  const {map,state}=last;
+  const saved=crop.x===origin.x && crop.y===origin.y;
+  demo.classList.toggle('closeup',focused);
+  detail.setAttribute('aria-pressed',String(focused));
+  overview.setAttribute('aria-pressed',String(!focused));
+  home.disabled=focused&&saved;
+  $('#imageTitle').textContent=focused?'Same budget · '+state.k+' tokens':'Input image';
+  $('#panHint').textContent=focused?'Drag the box or tap anywhere':'Click to zoom in';
+  if(!focused){
+    $('#regionReadout').textContent=$('#gridReadout').textContent='';
+    $('#summary').textContent=state.desc+' at full size, '+state.k+' tokens per image.';
+    return;
+  }
+  for(const key of ['x','y']) demo.style.setProperty('--c'+key,100*crop[key]/n+'%');
+  demo.style.setProperty('--cw',100*crop.size/n+'%');
+  demo.style.setProperty('--matrix','scale('+n/crop.size+') translate('+(-100*crop.x/n)+'%,'+(-100*crop.y/n)+'%)');
+  const ex=examples[state.photo];
+  points.forEach((p,i)=>{
+    p.x=crop.x+ex[i]-origin.x;p.y=crop.y+ex[2]-origin.y;
+    p.name=saved?ex[i+3]:i?'B':'A';
+    for(const pair of pins) if(pair[i].textContent!==p.name)pair[i].textContent=p.name;
+  });
+  const side=Math.sqrt(state.k);
+  const a=drawDetail(spots[0],(x,y)=>Math.floor(x*side/n)+side*Math.floor(y*side/n));
+  const b=drawDetail(spots[1],(x,y)=>map[y*n+x]);
+  const result=same=>same?'One shared token':'Two separate tokens';
+  $('#gridReadout').textContent=result(a);$('#regionReadout').textContent=result(b);
+  const info=state.desc+'. '+points.map(p=>p.name).join(' and ')+'. ViT patches. '+result(a)+'. ToMATOS illustration. '+result(b)+'.';
+  if($('#summary').textContent!==info)$('#summary').textContent=info;
+}
+
+// Drag the source window directly, or move either enlarged image under the probes.
+for(const panel of squares){
+  panel.addEventListener('pointerdown',e=>{
+    if(!last||drag||e.button!==0||!e.isPrimary)return;
+    const rect=panel.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*n/rect.width,y=(e.clientY-rect.top)*n/rect.height;
+    const isSource=panel===source, wasFull=!focused;
+    const inside=x>=crop.x&&y>=crop.y&&x<=crop.x+crop.size&&y<=crop.y+crop.size;
+    drag={panel,id:e.pointerId,x:e.clientX,y:e.clientY,cx:crop.x,cy:crop.y,
+      scale:(isSource?n:-crop.size)/rect.width,wasFull,targetX:x,targetY:y};
+    if(!wasFull&&isSource&&!inside){
+      setCrop(x-crop.size/2,y-crop.size/2);drag.cx=crop.x;drag.cy=crop.y;
+    }
+    panel.setPointerCapture(e.pointerId);panel.classList.add('dragging');
+  });
+  panel.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id||drag.wasFull)return;
+    setCrop(drag.cx+(e.clientX-drag.x)*drag.scale,drag.cy+(e.clientY-drag.y)*drag.scale);
+  });
+  function release(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.wasFull&&e.type==='pointerup'){
+      focused=true;setCrop(drag.targetX-crop.size/2,drag.targetY-crop.size/2);
+    }
+    panel.classList.remove('dragging');drag=null;
+  }
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])panel.addEventListener(event,release);
+}
+source.addEventListener('keydown',e=>{
+  if(!last)return;
+  const d=e.shiftKey?12:2;
+  const delta={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]}[e.key];
+  if(delta){e.preventDefault();focused=true;setCrop(crop.x+delta[0],crop.y+delta[1])}
+  else if(e.key==='Home'){e.preventDefault();recenter()}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();focused=!focused;paintView()}
+});
+
+function drawDetail(canvas,at){
+  const c=canvas.getContext('2d'), w=canvas.width, size=crop.size, scale=w/size;
+  const [a,b]=points.map(p=>at(p.x,p.y)),same=a===b;
+  const ids=same?[a]:[a,b],colors=same?['#fff']:points.map(p=>p.color);
+  const lines=[new Path2D(),new Path2D(),new Path2D()];
+  c.clearRect(0,0,w,w);
+  const mask=c.createImageData(size,size);
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const x=i+crop.x,y=j+crop.y, l=at(x,y),sel=ids.indexOf(l);
+    if(sel<0) mask.data[(j*size+i)*4+3]=85;
+    for(const dx of [0,1]){
+      if((dx && !i)||(!dx && !j))continue;
+      const other=at(x-dx,y-1+dx);
+      if(other===l)continue;
+      const oi=ids.indexOf(other);
+      const group=sel<0?oi:oi<0?sel:0;
+      const p=lines[group+1];
+      p.moveTo(i*scale,j*scale);p.lineTo((i+1-dx)*scale,(j+dx)*scale);
+    }
+  }
+  const tmp=document.createElement('canvas');tmp.width=tmp.height=size;
+  tmp.getContext('2d').putImageData(mask,0,0);
+  c.imageSmoothingEnabled=false;c.drawImage(tmp,0,0,w,w);
+  c.lineCap=c.lineJoin='round';
+  c.strokeStyle='#ffffff91';c.lineWidth=3.3;c.stroke(lines[0]);
+  for(let i=0;i<ids.length;i++){
+    c.strokeStyle='#15191eaa';c.lineWidth=11;c.stroke(lines[i+1]);
+    c.strokeStyle=colors[i];c.lineWidth=7.6;c.stroke(lines[i+1]);
+  }
+  points.forEach(({x,y,color},i)=>{
+    const u=(x+.5-crop.x)*scale,v=(y+.5-crop.y)*scale;
+    c.beginPath();c.moveTo(u,v);
+    if(i===0){c.lineTo(w*.31,w*.45);c.lineTo(w*.155,w*.45);c.lineTo(w*.155,w*.37)}
+    else {c.lineTo(w*.73,w*.58);c.lineTo(w*.845,w*.58);c.lineTo(w*.845,w*.68)}
+    c.strokeStyle='#171b20';c.lineWidth=9;c.stroke();
+    c.strokeStyle=color;c.lineWidth=5;c.stroke();
+    c.beginPath();c.arc(u,v,16,0,2*Math.PI);c.fillStyle=color;c.fill();
+    c.strokeStyle='#171b20';c.lineWidth=6;c.stroke();
+  });
+  return same;
+}
+
 function draw(map, state) {
   const {photo,k,m,desc}=state;
   const ctx=boundary.getContext('2d'), r=boundary.width/n;
@@ -63,7 +216,10 @@ function draw(map, state) {
     if(y && map[i-n]!==map[i]) {ctx.moveTo(x*r,y*r);ctx.lineTo((x+1)*r,y*r)}
   }
   ctx.lineCap='round';ctx.lineWidth=k>196?2.45:3.1;ctx.strokeStyle='#fff';ctx.stroke();
-  all('.sample').forEach(el=>{el.src='assets/examples/'+photo+'.webp'});
+  if(!last||last.state.photo!==photo){
+    const url=$('[data-photo="'+photo+'"] img').src;
+    all('.sample').forEach(el=>{el.src=url});
+  }
   $('.sample').alt=desc;
   boundary.setAttribute('aria-label',desc+' with '+k+' illustrative regions at compactness '+m);
   $('#lattice').setAttribute('aria-label',desc+' divided into '+k+' patches');
@@ -73,6 +229,7 @@ function draw(map, state) {
     lines+='M'+t+' 0V100M0 '+t+'H100';
   }
   $('#lines').setAttribute('d',lines);
+  renderDetail(map,state);
 }
 
 // At most one running job and one pending choice, even during long slider drags.
@@ -109,7 +266,10 @@ function updateDemo() {
   pending={photo:pick.dataset.photo,k:Number($('[data-k][aria-pressed=true]').dataset.k),m,desc:pick.firstElementChild.alt};
   run();
 }
-choice('[data-photo]',updateDemo);
+choice('[data-photo]',b=>{
+  if(last && b.dataset.photo===last.state.photo)recenter();
+  updateDemo();
+});
 choice('[data-k]',updateDemo);
 compactness.addEventListener('input',updateDemo);
 $('#reset').addEventListener('click',()=>{compactness.value=compactness.defaultValue;updateDemo()});
