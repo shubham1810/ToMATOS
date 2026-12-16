@@ -72,7 +72,7 @@ const pins=spots.map(canvas=>['first','second'].map(name=>{
   label.className='pin '+name;label.setAttribute('aria-hidden','true');
   canvas.parentElement.append(label);return label;
 }));
-let focused=true,last,origin,drag,frame;
+let focused=true,last,origin,drag,frame,edge;
 const limit=x=>Math.max(0,Math.min(n-crop.size,Math.round(x)));
 function setCrop(x,y){
   crop.x=limit(x);crop.y=limit(y);
@@ -89,6 +89,7 @@ function renderDetail(map,state){
   if(!last||last.state.photo!==state.photo){
     const [left,right,y]=examples[state.photo];
     origin={x:limit((left+right-crop.size)/2),y:limit(y-crop.size/2)};
+    edge=null;
     Object.assign(crop,origin);
   }
   last={map,state};paintView();
@@ -104,7 +105,7 @@ function paintView(){
   overview.setAttribute('aria-pressed',String(!focused));
   home.disabled=focused&&saved;
   $('#imageTitle').textContent=focused?'Same budget · '+state.k+' tokens':'Input image';
-  $('#panHint').textContent=!focused?'Tap to zoom in':annotated?'Drag the box or tap to center':'Drag to compare points A and B';
+  $('#panHint').textContent=focused?'Drag the box or tap to center':'Tap to zoom in';
   if(!focused){
     $('#regionReadout').textContent=$('#gridReadout').textContent='';
     $('#summary').textContent=state.desc+' at full size, '+state.k+' tokens per image.';
@@ -114,15 +115,30 @@ function paintView(){
   demo.style.setProperty('--cw',100*crop.size/n+'%');
   demo.style.setProperty('--matrix','scale('+n/crop.size+') translate('+(-100*crop.x/n)+'%,'+(-100*crop.y/n)+'%)');
   const ex=examples[state.photo];
-  points.forEach((p,i)=>{
-    p.x=annotated?ex[i]:crop.x+ex[i]-origin.x;
-    p.y=annotated?ex[2]:crop.y+ex[2]-origin.y;
+  edge=annotated?null:findEdge(features(state.photo),crop,edge);
+  const pixels=annotated?[ex[2]*n+ex[0],ex[2]*n+ex[1]]:edge?.pixels;
+  const show=checkPair(map,pixels,annotated);
+  demo.classList.toggle('hasPair',show);
+  demo.classList.toggle('autoPair',show&&!annotated);
+  if(show)points.forEach((p,i)=>{
+    p.x=pixels[i]%n;
+    p.y=Math.floor(pixels[i]/n);
     p.name=annotated?ex[i+3]:i?'B':'A';
     for(const pair of pins) if(pair[i].textContent!==p.name)pair[i].textContent=p.name;
   });
   const side=Math.sqrt(state.k);
-  const a=drawDetail(spots[0],(x,y)=>Math.floor(x*side/n)+side*Math.floor(y*side/n));
-  const b=drawDetail(spots[1],(x,y)=>map[y*n+x]);
+  const a=drawDetail(spots[0],(x,y)=>Math.floor(x*side/n)+side*Math.floor(y*side/n),show,annotated);
+  const b=drawDetail(spots[1],(x,y)=>map[y*n+x],show,annotated);
+  if(!show){
+    const shared=pixels && map[pixels[0]]===map[pixels[1]];
+    $('#gridReadout').textContent='Fixed grid';
+    $('#regionReadout').textContent=shared?'One region spans this edge':'Adaptive boundaries';
+    $('#panHint').textContent='Pan to another edge';
+    const info=state.desc+'. '+(shared?'Both sides share one region. ':'')+'Pan to another edge.';
+    if($('#summary').textContent!==info)$('#summary').textContent=info;
+    return;
+  }
+  if(!annotated)$('#panHint').textContent='Drag to explore other edges';
   const result=same=>same?'One shared token':'Two separate tokens';
   $('#gridReadout').textContent=result(a);$('#regionReadout').textContent=result(b);
   const info=state.desc+'. '+points.map(p=>p.name).join(' and ')+'. ViT patches. '+result(a)+'. ToMATOS illustration. '+result(b)+'.';
@@ -173,16 +189,16 @@ const maskCanvas=document.createElement('canvas');
 maskCanvas.width=maskCanvas.height=crop.size;
 const maskContext=maskCanvas.getContext('2d');
 const mask=maskContext.createImageData(crop.size,crop.size);
-function drawDetail(canvas,at){
+function drawDetail(canvas,at,show,annotated){
   const c=canvas.getContext('2d'), w=canvas.width, size=crop.size, scale=w/size;
-  const [a,b]=points.map(p=>at(p.x,p.y)),same=a===b;
-  const ids=same?[a]:[a,b],colors=same?['#fff']:points.map(p=>p.color);
+  const [a,b]=show?points.map(p=>at(p.x,p.y)):[],same=a===b;
+  const ids=!show?[]:same?[a]:[a,b],colors=same?['#fff']:points.map(p=>p.color);
   const lines=[new Path2D(),new Path2D(),new Path2D()];
   c.clearRect(0,0,w,w);
   mask.data.fill(0);
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const x=i+crop.x,y=j+crop.y, l=at(x,y),sel=ids.indexOf(l);
-    if(sel<0) mask.data[(j*size+i)*4+3]=85;
+    if(show && sel<0) mask.data[(j*size+i)*4+3]=85;
     for(const dx of [0,1]){
       if((dx && !i)||(!dx && !j))continue;
       const other=at(x-dx,y-1+dx);
@@ -196,16 +212,18 @@ function drawDetail(canvas,at){
   maskContext.putImageData(mask,0,0);
   c.imageSmoothingEnabled=false;c.drawImage(maskCanvas,0,0,w,w);
   c.lineCap=c.lineJoin='round';
+  if(!show){c.strokeStyle='#15191e55';c.lineWidth=5.8;c.stroke(lines[0])}
   c.strokeStyle='#ffffff91';c.lineWidth=3.3;c.stroke(lines[0]);
   for(let i=0;i<ids.length;i++){
     c.strokeStyle='#15191eaa';c.lineWidth=11;c.stroke(lines[i+1]);
     c.strokeStyle=colors[i];c.lineWidth=7.6;c.stroke(lines[i+1]);
   }
+  if(!show)return null;
   points.forEach(({x,y,color},i)=>{
     const u=(x+.5-crop.x)*scale,v=(y+.5-crop.y)*scale;
     c.beginPath();c.moveTo(u,v);
-    if(i===0){c.lineTo(w*.155,v-w*.06);c.lineTo(w*.155,w*.30)}
-    else {c.lineTo(w*.845,v+w*.06);c.lineTo(w*.845,w*.72)}
+    if(i===0){c.lineTo(w*.155,v-w*.06);c.lineTo(w*.155,w*(annotated ? .30:.20))}
+    else {c.lineTo(w*.845,v+w*.06);c.lineTo(w*.845,w*(annotated ? .72:.80))}
     c.strokeStyle='#171b20';c.lineWidth=9;c.stroke();
     c.strokeStyle=color;c.lineWidth=5;c.stroke();
     c.beginPath();c.arc(u,v,16,0,2*Math.PI);c.fillStyle=color;c.fill();

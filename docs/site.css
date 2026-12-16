@@ -235,3 +235,7 @@ footer .brand{font-size:1rem}
  .viewbar{gap:4px}
  .closeup .navigator figcaption{font-size:.87rem}
 }
+
+.closeup:not(.hasPair) .trio .pin{display:none}
+.closeup.autoPair .trio .first{bottom:78%}
+.closeup.autoPair .trio .second{top:78%}
