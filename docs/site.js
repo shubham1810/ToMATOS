@@ -53,7 +53,7 @@ function features(photo) {
 }
 
 // Each example names two specific pixels on the 280 × 280 feature grid.
-// Panning moves both probes. Away from the example only their IDs are known.
+// Keep the labeled pixels anchored to the image until they leave the center of the crop.
 const examples={
   macaw:   [227,242,100,'Beak','Background'],
   arch:    [175,193,128,'Arch','Sky'],
@@ -97,12 +97,14 @@ function paintView(){
   if(!last)return;
   const {map,state}=last;
   const saved=crop.x===origin.x && crop.y===origin.y;
+  // Do not lose both labels to small shifts or an unsteady finger.
+  const annotated=Math.abs(crop.x-origin.x)<=12 && Math.abs(crop.y-origin.y)<=10;
   demo.classList.toggle('closeup',focused);
   detail.setAttribute('aria-pressed',String(focused));
   overview.setAttribute('aria-pressed',String(!focused));
   home.disabled=focused&&saved;
   $('#imageTitle').textContent=focused?'Same budget · '+state.k+' tokens':'Input image';
-  $('#panHint').textContent=focused?'Drag the box or tap anywhere':'Click to zoom in';
+  $('#panHint').textContent=!focused?'Tap to zoom in':annotated?'Drag the box or tap to center':'Drag to compare points A and B';
   if(!focused){
     $('#regionReadout').textContent=$('#gridReadout').textContent='';
     $('#summary').textContent=state.desc+' at full size, '+state.k+' tokens per image.';
@@ -113,8 +115,9 @@ function paintView(){
   demo.style.setProperty('--matrix','scale('+n/crop.size+') translate('+(-100*crop.x/n)+'%,'+(-100*crop.y/n)+'%)');
   const ex=examples[state.photo];
   points.forEach((p,i)=>{
-    p.x=crop.x+ex[i]-origin.x;p.y=crop.y+ex[2]-origin.y;
-    p.name=saved?ex[i+3]:i?'B':'A';
+    p.x=annotated?ex[i]:crop.x+ex[i]-origin.x;
+    p.y=annotated?ex[2]:crop.y+ex[2]-origin.y;
+    p.name=annotated?ex[i+3]:i?'B':'A';
     for(const pair of pins) if(pair[i].textContent!==p.name)pair[i].textContent=p.name;
   });
   const side=Math.sqrt(state.k);
@@ -135,7 +138,7 @@ for(const panel of squares){
     const isSource=panel===source, wasFull=!focused;
     const inside=x>=crop.x&&y>=crop.y&&x<=crop.x+crop.size&&y<=crop.y+crop.size;
     drag={panel,id:e.pointerId,x:e.clientX,y:e.clientY,cx:crop.x,cy:crop.y,
-      scale:(isSource?n:-crop.size)/rect.width,wasFull,targetX:x,targetY:y};
+      scale:(isSource?n:-crop.size)/rect.width,wasFull,targetX:x,targetY:y,inside,moved:false};
     if(!wasFull&&isSource&&!inside){
       setCrop(x-crop.size/2,y-crop.size/2);drag.cx=crop.x;drag.cy=crop.y;
     }
@@ -143,11 +146,14 @@ for(const panel of squares){
   });
   panel.addEventListener('pointermove',e=>{
     if(!drag||e.pointerId!==drag.id||drag.wasFull)return;
+    if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)return;
+    drag.moved=true;
     setCrop(drag.cx+(e.clientX-drag.x)*drag.scale,drag.cy+(e.clientY-drag.y)*drag.scale);
   });
   function release(e){
     if(!drag||e.pointerId!==drag.id)return;
-    if(drag.wasFull&&e.type==='pointerup'){
+    const tapInside=panel===source&&drag.inside&&!drag.moved;
+    if((drag.wasFull||tapInside)&&e.type==='pointerup'){
       focused=true;setCrop(drag.targetX-crop.size/2,drag.targetY-crop.size/2);
     }
     panel.classList.remove('dragging');drag=null;
@@ -163,13 +169,17 @@ source.addEventListener('keydown',e=>{
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();focused=!focused;paintView()}
 });
 
+const maskCanvas=document.createElement('canvas');
+maskCanvas.width=maskCanvas.height=crop.size;
+const maskContext=maskCanvas.getContext('2d');
+const mask=maskContext.createImageData(crop.size,crop.size);
 function drawDetail(canvas,at){
   const c=canvas.getContext('2d'), w=canvas.width, size=crop.size, scale=w/size;
   const [a,b]=points.map(p=>at(p.x,p.y)),same=a===b;
   const ids=same?[a]:[a,b],colors=same?['#fff']:points.map(p=>p.color);
   const lines=[new Path2D(),new Path2D(),new Path2D()];
   c.clearRect(0,0,w,w);
-  const mask=c.createImageData(size,size);
+  mask.data.fill(0);
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const x=i+crop.x,y=j+crop.y, l=at(x,y),sel=ids.indexOf(l);
     if(sel<0) mask.data[(j*size+i)*4+3]=85;
@@ -183,9 +193,8 @@ function drawDetail(canvas,at){
       p.moveTo(i*scale,j*scale);p.lineTo((i+1-dx)*scale,(j+dx)*scale);
     }
   }
-  const tmp=document.createElement('canvas');tmp.width=tmp.height=size;
-  tmp.getContext('2d').putImageData(mask,0,0);
-  c.imageSmoothingEnabled=false;c.drawImage(tmp,0,0,w,w);
+  maskContext.putImageData(mask,0,0);
+  c.imageSmoothingEnabled=false;c.drawImage(maskCanvas,0,0,w,w);
   c.lineCap=c.lineJoin='round';
   c.strokeStyle='#ffffff91';c.lineWidth=3.3;c.stroke(lines[0]);
   for(let i=0;i<ids.length;i++){
@@ -195,8 +204,8 @@ function drawDetail(canvas,at){
   points.forEach(({x,y,color},i)=>{
     const u=(x+.5-crop.x)*scale,v=(y+.5-crop.y)*scale;
     c.beginPath();c.moveTo(u,v);
-    if(i===0){c.lineTo(w*.31,w*.45);c.lineTo(w*.155,w*.45);c.lineTo(w*.155,w*.37)}
-    else {c.lineTo(w*.73,w*.58);c.lineTo(w*.845,w*.58);c.lineTo(w*.845,w*.68)}
+    if(i===0){c.lineTo(w*.155,v-w*.06);c.lineTo(w*.155,w*.30)}
+    else {c.lineTo(w*.845,v+w*.06);c.lineTo(w*.845,w*.72)}
     c.strokeStyle='#171b20';c.lineWidth=9;c.stroke();
     c.strokeStyle=color;c.lineWidth=5;c.stroke();
     c.beginPath();c.arc(u,v,16,0,2*Math.PI);c.fillStyle=color;c.fill();

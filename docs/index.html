@@ -17,10 +17,10 @@
 <meta name="citation_pdf_url" content="https://arxiv.org/pdf/2612.24770">
 <link rel="icon" href="assets/tomato.svg">
 <link rel="preload" as="font" type="font/woff" href="assets/fonts/700Bold.woff" crossorigin>
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="stylesheet" href="site.css?v=3">
 <script defer src="assets/features.js"></script>
 <script defer src="regions.js"></script>
-<script defer src="site.js?v=2"></script>
+<script defer src="site.js?v=3"></script>
 </head>
 <body id="top">
 <header><div class="wrap bar">
@@ -57,7 +57,7 @@
 <button type="button" id="homeView" title="Return to the labeled example" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset view</button>
 </div>
 <div class="trio">
-<figure class="navigator"><div class="square" id="sourceImage" role="group" aria-label="Move the comparison window" aria-describedby="panHint keyHelp" tabindex="0"><img class="sample" src="assets/examples/macaw.webp" alt="Scarlet macaw in profile" draggable="false"><div class="crop-box"></div></div><figcaption><span id="imageTitle">Input image</span><small id="panHint">Drag the box or click anywhere</small><span class="srOnly" id="keyHelp">Use arrow keys to pan. Hold Shift to move faster. Press Home to return to the labeled example.</span></figcaption></figure>
+<figure class="navigator"><div class="square" id="sourceImage" role="group" aria-label="Move the comparison window" aria-describedby="panHint keyHelp" tabindex="0"><img class="sample" src="assets/examples/macaw.webp" alt="Scarlet macaw in profile" draggable="false"><div class="crop-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></div></div><figcaption><span id="imageTitle">Input image</span><small id="panHint">Drag the box or tap to center</small><span class="srOnly" id="keyHelp">Drag any of the three images to pan, or use the arrow keys. Hold Shift to move faster. Press Home to return to the labeled example.</span></figcaption></figure>
 <figure><div class="square"><img class="sample" src="assets/examples/macaw.webp" alt=""><svg id="lattice" viewBox="0 0 100 100" aria-label="Fixed square grid" role="img"><path id="lines" d="M10 0V100M20 0V100M30 0V100M40 0V100M50 0V100M60 0V100M70 0V100M80 0V100M90 0V100M0 10H100M0 20H100M0 30H100M0 40H100M0 50H100M0 60H100M0 70H100M0 80H100M0 90H100"/></svg><canvas id="gridSpot" width="960" height="960" aria-hidden="true"></canvas></div><figcaption>ViT patches<small id="gridReadout"></small></figcaption></figure>
 <figure><div class="square"><img class="sample" src="assets/examples/macaw.webp" alt=""><canvas id="boundary" width="1120" height="1120" role="img" aria-label="Illustrative region boundaries"></canvas><canvas id="regionSpot" width="960" height="960" aria-hidden="true"></canvas></div><figcaption><span>ToMATOS</span> regions<small id="regionReadout"></small></figcaption></figure>
 </div>

@@ -172,8 +172,8 @@ footer .brand{font-size:1rem}
 .trio .pin{display:none;pointer-events:none}
 .closeup .trio .pin{display:flex;align-items:center;width:fit-content;height:auto;padding:.22em .58em;line-height:1.3;border-radius:5px;color:white;background:#15191ef5;box-shadow:0 1px 5px #0002;font-weight:700;font-size:clamp(.78rem,1.35vw,1.01rem);letter-spacing:-.02em;gap:.36em}
 .closeup .trio .pin:before{content:'';border-radius:100%;width:.57em;height:.57em;background:var(--dot)}
-.closeup .trio .first{inset:auto auto 61% 7%;--dot:#ffd351}
-.closeup .trio .second{inset:66% 7% auto auto;--dot:#4cf0ff}
+.closeup .trio .first{inset:auto auto 67% 7%;--dot:#ffd351}
+.closeup .trio .second{inset:69% 7% auto auto;--dot:#4cf0ff}
 @media(max-width:710px){
  .why p{font-size:.94rem}
  .closeup .trio .pin:before{display:none}
@@ -202,12 +202,14 @@ footer .brand{font-size:1rem}
 .trio small:empty{display:none}
 .trio .square{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:zoom-in}
 .trio .square>*{pointer-events:none}
-.closeup .trio .square{cursor:grab;touch-action:none}
+.closeup .trio .square{cursor:grab;touch-action:pinch-zoom}
 .closeup #sourceImage{cursor:crosshair}
 .closeup #sourceImage .crop-box{cursor:grab;pointer-events:auto}
 .closeup .trio .square.dragging,.closeup #sourceImage.dragging .crop-box{cursor:grabbing}
 #sourceImage:focus-visible{outline:3px solid #1663bc;outline-offset:3px}
 .closeup .crop-box:after{content:'';position:absolute;inset:0;border:1px solid #0003;border-radius:2px}
+.crop-box svg{position:absolute;top:3px;left:3px;width:clamp(17px,2.1vw,24px);height:auto;padding:3px;border-radius:5px;background:#141a20d9;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#sourceImage.dragging .crop-box svg{opacity:0}
 .closeup .trio .pin{z-index:1;min-width:17%;justify-content:center;white-space:nowrap}
 @media(max-width:710px){
  .trio small{font-size:.79rem}
@@ -224,7 +226,7 @@ footer .brand{font-size:1rem}
  .viewbar button,#homeView{padding:0 10px;gap:5px;font-size:.83rem}
  .viewbar svg{width:16px;height:16px}
  .why{margin-bottom:12px}
- .closeup .trio figure:not(.navigator) .square{touch-action:pan-y pinch-zoom}
+
 }
 @media(max-width:390px){
  .viewbar button,#homeView{padding:0 8px;gap:4px;font-size:.78rem}
