@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ToMATOS: Tokens Meaningfully Aligned to Object Semantics</title>
+<meta name="description" content="Explore how ToMATOS builds content-adaptive region tokens for vision transformers. Compare token boundaries and see results for classification, attribution and segmentation.">
+<meta name="theme-color" content="#ffffff">
+<meta name="citation_title" content="ToMATOS: Tokens Meaningfully Aligned to Object Semantics">
+<meta name="citation_author" content="Dokania, Shubham">
+<meta name="citation_author" content="Pham, Nhi">
+<meta name="citation_author" content="Slusallek, Philipp">
+<meta name="citation_author" content="Schiele, Bernt">
+<meta name="citation_author" content="Fischer, Jonas">
+<meta name="citation_publication_date" content="2026/12/15">
+<meta name="citation_arxiv_id" content="2612.24770">
+<meta name="citation_pdf_url" content="https://arxiv.org/pdf/2612.24770">
+<link rel="icon" href="assets/tomato.svg">
+<link rel="preload" as="font" type="font/woff" href="assets/fonts/700Bold.woff" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script defer src="assets/features.js"></script>
+<script defer src="regions.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body id="top">
+<header><div class="wrap bar">
+<a class="brand" href="#top"><img src="assets/tomato.svg" alt="" width="34" height="34">ToMATOS</a>
+<nav aria-label="Project"><a href="#demo">Demo</a><a href="#method">Method</a><a href="#results">Results</a><a href="#citation">Citation</a></nav>
+</div></header>
+<main>
+<section class="hero wrap" aria-labelledby="title">
+<h1 id="title"><span>ToMATOS:</span> Tokens Meaningfully<br class="break"> Aligned to Object Semantics</h1>
+<div class="authors">
+<a href="https://shubham1810.github.io/">Shubham Dokania<sup>1,2,3</sup></a>
+<a href="https://phamleyennhi.github.io/">Nhi Pham<sup>1</sup></a>
+<a href="https://www.dfki.de/en/web/about-us/employee/person/phsl01">Philipp Slusallek<sup>2,3</sup></a>
+<a href="https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/people/bernt-schiele">Bernt Schiele<sup>1</sup></a>
+<a href="https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/people/jonas-fischer">Jonas Fischer<sup>1</sup></a>
+</div>
+<div class="orgs"><span><sup>1</sup>Max Planck Institute for Informatics</span><span><sup>2</sup>Saarland University</span><span><sup>3</sup>German Research Center for Artificial Intelligence (DFKI)</span></div>
+<div class="resources">
+<a class="btn red" href="https://arxiv.org/abs/2612.24770"><svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6"/></svg>arXiv</a>
+<a class="btn dark" href="https://github.com/shubham1810/ToMATOS/"><svg viewBox="0 0 24 24"><path d="M9 22v-3c-3 1-4-1-4-1l-2-2m12 6v-4c0-1-.3-1.6-.9-2 4-.5 7-2 7-7 0-1.5-.5-2.7-1.5-3.8.2-1 .2-2.2-.3-3.2-1.4 0-2.7.6-4 1.5a15 15 0 0 0-6.6 0C7.4 2.6 6 2 4.7 2c-.5 1-.5 2.2-.3 3.2C3.4 6.3 3 7.5 3 9c0 5 3 6.5 7 7-.6.5-1 1-1 2v4"/></svg>GitHub</a>
+<a class="btn light" href="#citation"><svg viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 3v3q0 3-3 3 3 0 3 3v3q0 3 2 3h2m6-18h2q2 0 2 3v3q0 3 3 3-3 0-3 3v3q0 3-2 3h-2"/></svg>BibTeX</a>
+</div>
+</section>
+<section class="wrap" id="demo" aria-label="Interactive tokenization comparison">
+<div class="trio">
+<figure><div class="square"><img class="sample" src="assets/examples/macaw.webp" alt="Scarlet macaw in profile"></div><figcaption>Input image</figcaption></figure>
+<figure><div class="square"><img class="sample" src="assets/examples/macaw.webp" alt=""><svg id="lattice" viewBox="0 0 100 100" aria-label="Fixed square grid" role="img"><path id="lines" d="M10 0V100M20 0V100M30 0V100M40 0V100M50 0V100M60 0V100M70 0V100M80 0V100M90 0V100M0 10H100M0 20H100M0 30H100M0 40H100M0 50H100M0 60H100M0 70H100M0 80H100M0 90H100"/></svg></div><figcaption>ViT patches</figcaption></figure>
+<figure><div class="square"><img class="sample" src="assets/examples/macaw.webp" alt=""><canvas id="boundary" width="1120" height="1120" role="img" aria-label="Illustrative region boundaries"></canvas></div><figcaption><span>ToMATOS</span> regions</figcaption></figure>
+</div>
+<div class="controls">
+<div class="examples" role="group" aria-label="Choose an image">
+<button data-photo="macaw" aria-pressed="true" title="Macaw"><img src="assets/examples/macaw.webp" alt="Scarlet macaw"></button>
+<button data-photo="arch" aria-pressed="false" title="Arch"><img src="assets/examples/arch.webp" alt="Triumphal arch"></button>
+<button data-photo="stag" aria-pressed="false" title="Stag"><img src="assets/examples/stag.webp" alt="Stag in a field"></button>
+<button data-photo="horse" aria-pressed="false" title="Horse"><img src="assets/examples/horse.webp" alt="Rider on a white horse"></button>
+<button data-photo="balloon" aria-pressed="false" title="Balloon"><img src="assets/examples/balloon.webp" alt="Balloon canopy"></button>
+<button data-photo="dog" aria-pressed="false" title="Dog"><img src="assets/examples/dog.webp" alt="Small dog"></button>
+</div>
+<div class="budget">Tokens <div class="switch" aria-label="Token budget" role="group"><button data-k="49" aria-pressed="false">49</button><button data-k="100" aria-pressed="true">100</button><button data-k="196" aria-pressed="false">196</button><button data-k="400" aria-pressed="false">400</button></div></div>
+<div class="compact">
+<label for="compactness">Compactness <i>m</i></label>
+<input id="compactness" type="range" min="0.05" max="1.50" step="0.01" value="0.34" aria-describedby="demoNote">
+<output for="compactness" id="amount">0.34</output>
+<button id="reset" title="Reset compactness to 0.34" aria-label="Reset compactness to 0.34"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
+</div>
+</div>
+<p class="demoNote" id="demoNote">Lower compactness follows colour changes more closely. Higher values favour smaller distances to each seed.<br>This live illustration uses RGB and position. The trained tokenizer uses learned features and position.</p>
+<p id="error" class="note" role="alert" hidden></p>
+<noscript><p>Enable JavaScript for the interactive region demo.</p></noscript>
+</section>
+<section class="textblock" id="method">
+<h2>How ToMATOS works</h2>
+<p>A square patch at the edge of a bird’s beak can mix the bird with the forest behind it. ToMATOS lets nearby pixels form regions based on appearance and position. You choose the token budget, and the image determines the shape of each region.</p>
+<figure class="walkthrough">
+<video muted playsinline controls preload="metadata" poster="assets/walkthrough.jpg" aria-label="How ToMATOS builds 100 region tokens from a macaw image. Silent animation with on-screen explanations.">
+<source src="ToMATOS.mp4" type="video/mp4">
+</video>
+<figcaption><span>From pixels to 100 tokens · 35 s</span><a href="ToMATOS.mp4" download>Download MP4</a></figcaption>
+</figure>
+<p>A lightweight encoder produces two sets of pixel features. <strong>Flash-SNIC</strong> uses the first to grow regions from a lattice of seeds. Each pixel compares labels from its four neighbours, balancing feature similarity against distance from the seed. A local softmax then distributes weight over the labels in a 3 × 3 window.</p>
+<div class="strip five" id="features">
+<figure><img src="assets/figures/132.png" alt="Close-up of a fly"><figcaption>Input</figcaption></figure>
+<figure><img src="assets/figures/133.png" alt="Clustering features projected into three colours"><figcaption>Features</figcaption></figure>
+<figure><img src="assets/figures/134.png" alt="Hard partition coloured by region mean"><figcaption>Regions</figcaption></figure>
+<figure><img src="assets/figures/135.png" alt="Entropy concentrated around region boundaries"><figcaption>Entropy</figcaption></figure>
+<figure><img src="assets/figures/136.png" alt="Region token features projected back to pixels"><figcaption>Tokens</figcaption></figure>
+</div>
+<p class="note">Model outputs from <a href="https://arxiv.org/pdf/2612.24770#page=18">Appendix A</a>. Bright lines in the entropy map mark pixels where several regions compete. Colours in the feature and token maps show PCA projections.</p>
+<p>The second set of features encodes content and position. Pooling them yields one vector per region for a standard vision transformer. For classification we combine mean and max pooling. For distillation we resample the region’s bounding box and learn how much surrounding context to keep.</p>
+</section>
+<section class="wrap section" id="results">
+<h2>Results</h2>
+<div class="tabstrip" role="group" aria-label="Select a task">
+<button data-panel="seg" aria-pressed="true">Segmentation</button>
+<button data-panel="att" aria-pressed="false">Attribution</button>
+<button data-panel="cls" aria-pressed="false">Classification</button>
+</div>
+<article id="seg">
+<h3>Zero-shot segmentation with TokenCut</h3>
+<p>On DUTS-TE, the ToMATOS student improves IoU by <strong>6.35 points</strong> over DINOv3 and 4.59 points over the patch student. All three use 1,296 tokens. In the example below, the region student recovers more of the lizard’s thin limbs and tail.</p>
+<div class="strip four">
+<figure><img src="assets/figures/79.png" alt="Green lizard on a wall"><figcaption>Input</figcaption></figure>
+<figure><img src="assets/figures/80.png" alt="Annotated lizard silhouette"><figcaption>Ground truth</figcaption></figure>
+<figure><img src="assets/figures/81.png" alt="DINOv3 mask with a blocky contour"><figcaption>DINOv3</figcaption></figure>
+<figure><img src="assets/figures/82.png" alt="Distilled student mask tracing the tail"><figcaption>ToMATOS</figcaption></figure>
+</div>
+<div class="table"><table><caption>Unrefined TokenCut IoU (%) · Base encoders · <a href="https://arxiv.org/pdf/2612.24770#page=9">Table 3</a></caption>
+<thead><tr><th>Encoder</th><th>ECSSD</th><th>DUTS-TE</th><th>DUT-OMRON</th></tr></thead>
+<tbody><tr><td>DINOv2</td><td>64.35</td><td>48.41</td><td>42.20</td></tr>
+<tr><td>Patch student</td><td>68.69</td><td>55.07</td><td>47.89</td></tr>
+<tr class="ours"><td>ToMATOS–DINOv2</td><td>74.88</td><td>55.97</td><td>49.30</td></tr></tbody>
+<tbody><tr><td>DINOv3</td><td>72.90</td><td>57.35</td><td>48.46</td></tr>
+<tr><td>Patch student</td><td>73.75</td><td>59.11</td><td>50.05</td></tr>
+<tr class="ours"><td>ToMATOS–DINOv3</td><td>76.50</td><td>63.70</td><td>52.40</td></tr></tbody>
+</table></div>
+<p class="note">The DINOv2 comparison uses 1,681 tokens. One-shot part correspondence is more mixed. On PASCAL-Part, the DINOv3 teacher scores 55.80 foreground IoU and its region student scores 51.74.</p>
+</article>
+<article id="att" hidden>
+<h3>Where does the classifier find evidence?</h3>
+<p>LeGrad maps show which regions support the target class. In these examples, the ToMATOS maps follow individual balloons and the outline of the dog. Across 4,276 images, the Small model puts <strong>55.69%</strong> of positive attribution energy inside the foreground, compared with 48.79% for ViT.</p>
+<div class="strip five">
+<figure><img src="assets/figures/346.png" alt="Balloons with reference outlines"><img src="assets/figures/341.png" alt="Dog with reference outline"><figcaption>Image + mask</figcaption></figure>
+<figure><img src="assets/figures/347.png" alt="ViT balloon map"><img src="assets/figures/342.png" alt="ViT dog map"><figcaption>ViT</figcaption></figure>
+<figure><img src="assets/figures/348.png" alt="SuiT balloon map"><img src="assets/figures/343.png" alt="SuiT dog map"><figcaption>SuiT</figcaption></figure>
+<figure><img src="assets/figures/349.png" alt="SPiT balloon map"><img src="assets/figures/344.png" alt="SPiT dog map"><figcaption>SPiT</figcaption></figure>
+<figure><img src="assets/figures/350.png" alt="ToMATOS balloon map"><img src="assets/figures/345.png" alt="ToMATOS dog map"><figcaption>ToMATOS</figcaption></figure>
+</div>
+<div class="table"><table><caption>ImageNet-Segmentation · Small encoders · <a href="https://arxiv.org/pdf/2612.24770#page=7">Table 2</a></caption>
+<thead><tr><th>Model</th><th>EPG</th><th>FG IoU</th><th>Binary mIoU</th><th>Pixel acc.</th></tr></thead>
+<tbody><tr><td>ViT</td><td>48.79</td><td>44.68</td><td>56.90</td><td>75.28</td></tr>
+<tr><td>SuiT</td><td>52.04</td><td>48.57</td><td>60.93</td><td>78.67</td></tr>
+<tr><td>SPiT</td><td>49.98</td><td>43.04</td><td>56.38</td><td>75.35</td></tr>
+<tr class="ours"><td>ToMATOS</td><td>55.69</td><td>46.74</td><td>60.62</td><td>80.48</td></tr></tbody></table></div>
+<p class="note">The energy-based pointing game (EPG) measures the share of positive evidence within the object mask. All metrics are scaled by 100. Selected examples come from <a href="https://arxiv.org/pdf/2612.24770#page=30">Appendix E</a>.</p>
+</article>
+<article id="cls" hidden>
+<h3>ImageNet classification at 224 × 224</h3>
+<p>ToMATOS-S reaches <strong>81.24% top-1</strong> on ImageNet-1K at 196 tokens. The region tokenizer adds latency compared with ViT, while running faster than SuiT and SPiT in this comparison.</p>
+<div class="table"><table><caption>Small encoders · Top-1 accuracy (%) and batch-one latency · <a href="https://arxiv.org/pdf/2612.24770#page=6">Table 1</a></caption><thead><tr><th>Model</th><th>IN-1K</th><th>ReaL</th><th>IN-v2</th><th>Latency</th></tr></thead>
+<tbody><tr><td>ViT</td><td>79.90</td><td>83.90</td><td>68.10</td><td>1.9 ms</td></tr>
+<tr><td>DeiT (distilled)</td><td>81.18</td><td>86.95</td><td>70.10</td><td>2.0 ms</td></tr>
+<tr><td>SuiT</td><td>80.83</td><td>86.09</td><td>69.53</td><td>11.5 ms</td></tr>
+<tr><td>SPiT</td><td>73.22</td><td>79.22</td><td>63.16</td><td>32.7 ms</td></tr>
+<tr class="ours"><td>ToMATOS</td><td>81.24</td><td>86.23</td><td>70.26</td><td>3.6 ms</td></tr></tbody></table></div>
+<p class="note">Latency includes tokenization and encoder inference at each model’s fastest reported setting on one V100S. See <a href="https://arxiv.org/pdf/2612.24770#page=24">Appendix D</a> for execution modes.</p>
+</article>
+</section>
+<section class="textblock section" id="citation">
+<div class="citebar"><h2>Citation</h2><button class="btn light" id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg><span aria-live="polite">Copy BibTeX</span></button></div>
+<pre><code id="bib">@misc{dokania2026tomatos,
+  title         = {{ToMATOS}: Tokens Meaningfully Aligned to Object Semantics},
+  author        = {Dokania, Shubham and Pham, Nhi and Slusallek, Philipp and
+                   Schiele, Bernt and Fischer, Jonas},
+  year          = {2026},
+  eprint        = {2612.24770},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2612.24770}
+}</code></pre>
+<p class="note download"><a href="ToMATOS.bib" download>Download BibTeX</a></p>
+</section>
+</main>
+<footer class="wrap"><a href="#top" class="brand"><img src="assets/tomato.svg" width="26" height="26" alt="">ToMATOS</a><a href="mailto:sdokania@mpi-inf.mpg.de">Contact</a></footer>
+</body></html>
